@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Provider, User } from '@prisma/client';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
@@ -351,18 +351,16 @@ export class AuthService {
     stateCookie?: string,
     addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
   ) {
-    // the mobile app passes redirect_uri and keeps no cookies, the web flow
-    // never passes it, so the state nonce is only enforced for the web flow
+    const providerInstance = this._providerManager.getProvider(provider);
     if (
-      !process.env.NOT_SECURED &&
-      !redirectUri &&
-      (!state || state !== stateCookie)
+      (providerInstance.requiresBrowserState ||
+        (!process.env.NOT_SECURED && !redirectUri)) &&
+      (typeof state !== 'string' || !state || state !== stateCookie)
     ) {
-      throw new Error('Invalid state');
+      throw new BadRequestException('Invalid state');
     }
 
-    const providerInstance = this._providerManager.getProvider(provider);
-    const token = await providerInstance.getToken(code, redirectUri);
+    const token = await providerInstance.getToken(code, redirectUri, state);
     const user = await providerInstance.getUser(token);
     if (!user) {
       throw new Error('Invalid user');
