@@ -42,30 +42,56 @@ type Inputs = {
 export function Register() {
   const getQuery = useSearchParams();
   const fetch = useFetch();
+  const t = useT();
   const [provider] = useState(getQuery?.get('provider')?.toUpperCase());
   const [code, setCode] = useState(getQuery?.get('code') || '');
   const [state] = useState(getQuery?.get('state') || '');
   const [show, setShow] = useState(false);
+  const [oauthFailed, setOauthFailed] = useState(
+    Boolean(provider && (!code || getQuery?.has('error')))
+  );
   useEffect(() => {
-    if (provider && code) {
+    if (provider && code && !oauthFailed) {
       load();
     }
   }, []);
   const load = useCallback(async () => {
-    const { token } = await (
-      await fetch(`/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`, {
+    try {
+      const response = await fetch(`/auth/oauth/${provider}/exists`, {
         method: 'POST',
         body: JSON.stringify({
           code,
           state,
         }),
-      })
-    ).json();
-    if (token) {
-      setCode(token);
-      setShow(true);
+      });
+      if (!response.ok) {
+        setOauthFailed(true);
+        return;
+      }
+      const { token } = await response.json();
+      if (token) {
+        setCode(token);
+        setShow(true);
+      }
+    } catch {
+      setOauthFailed(true);
     }
   }, [provider, code]);
+  if (oauthFailed) {
+    return (
+      <div className="text-center">
+        <p role="alert">
+          {t(
+            'oauth_sign_in_failed',
+            'Sign-in could not be completed. Please try again.'
+          )}
+        </p>
+        <Link className="underline" href="/auth/login">
+          {t('go_back_to_login', 'Go back to login')}
+        </Link>
+      </div>
+    );
+  }
   if (!code && !provider) {
     return <RegisterAfter token="" provider="LOCAL" />;
   }

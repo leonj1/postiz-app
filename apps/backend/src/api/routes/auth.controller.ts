@@ -234,19 +234,21 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response
   ) {
     const state = `login-${makeSecureId(16)}`;
+    const link = await this._authService.oauthLink(provider, { ...query, state });
+    response.header('Cache-Control', 'no-store');
     response.cookie('oauth_state', state, {
       domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      httpOnly: true,
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
-            httpOnly: true,
             sameSite: 'none',
           }
         : {}),
       expires: new Date(Date.now() + 1000 * 60 * 10),
     });
 
-    return this._authService.oauthLink(provider, { ...query, state });
+    return link;
   }
 
   @Post('/activate')

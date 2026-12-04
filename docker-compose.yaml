@@ -83,6 +83,10 @@ services:
       # POSTIZ_OAUTH_CLIENT_ID: ''
       # POSTIZ_OAUTH_CLIENT_SECRET: ''
       # POSTIZ_OAUTH_SCOPE: "openid profile email"  # Optional: uncomment to override default scope
+      # For identity-provider-rs, enable generic OAuth and use the issuer and resource configuration.
+      # POSTIZ_OAUTH_ISSUER: 'https://identity-provider-rs-production.up.railway.app'
+      # POSTIZ_OAUTH_AUDIENCE: 'https://postiz.example.com'
+      # POSTIZ_OAUTH_RESOURCE_SCOPE: 'postiz:sign-in'
 
       # === Sentry
 
