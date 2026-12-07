@@ -6,9 +6,6 @@ interface VariableContextInterface {
   billingEnabled: boolean;
   isChatBase: boolean;
   isGeneral: boolean;
-  genericOauth: boolean;
-  oauthLogoUrl: string;
-  oauthDisplayName: string;
   mcpUrl?: string;
   cloudflareUrl: string;
   mainUrl: string;
@@ -21,8 +18,6 @@ interface VariableContextInterface {
   uploadDirectory: string;
   facebookPixel: string;
   telegramBotName: string;
-  neynarClientId: string;
-  appleClientId: string;
   isSecured: boolean;
   disableImageCompression: boolean;
   disableXAnalytics: boolean;
@@ -40,12 +35,9 @@ const VariableContext = createContext({
   stripeClient: '',
   billingEnabled: false,
   isGeneral: true,
-  genericOauth: false,
   isChatBase: false,
-  oauthLogoUrl: '',
   googleAdsId: '',
   googleAdsTrialTracking: '',
-  oauthDisplayName: '',
   mcpUrl: '',
   cloudflareUrl: '',
   mainUrl: '',
@@ -58,8 +50,6 @@ const VariableContext = createContext({
   isSecured: false,
   telegramBotName: '',
   facebookPixel: '',
-  neynarClientId: '',
-  appleClientId: '',
   disableImageCompression: false,
   disableXAnalytics: false,
   language: '',

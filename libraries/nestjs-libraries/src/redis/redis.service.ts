@@ -8,6 +8,12 @@ class MockRedis {
     return this.data.get(key);
   }
 
+  async getdel(key: string) {
+    const value = this.data.get(key);
+    this.data.delete(key);
+    return value ?? null;
+  }
+
   async set(key: string, value: any) {
     this.data.set(key, value);
     return 'OK';

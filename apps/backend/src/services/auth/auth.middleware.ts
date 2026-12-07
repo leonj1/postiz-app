@@ -1,17 +1,17 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
-import { User } from '@prisma/client';
+import { readBrowserSession } from '@gitroom/helpers/auth/browser.session';
+import { Provider, User } from '@prisma/client';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
+import { getBrowserCookieDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
 
 export const removeAuth = (res: Response) => {
   res.cookie('auth', '', {
-    domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+    domain: getBrowserCookieDomain(),
     ...(!process.env.NOT_SECURED
       ? {
           secure: true,
@@ -29,7 +29,7 @@ export const removeAuth = (res: Response) => {
 // of running it elsewhere, and let the app reload without the stale cookie
 const refuseStaleSelection = (res: Response, cookie: string) => {
   res.cookie(cookie, '', {
-    domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+    domain: getBrowserCookieDomain(),
     ...(!process.env.NOT_SECURED
       ? {
           secure: true,
@@ -56,23 +56,20 @@ export class AuthMiddleware implements NestMiddleware {
       throw new HttpForbiddenException();
     }
     try {
-      // Verify the JWT signature only. Never trust authorization-relevant
-      // claims (id, isSuperAdmin, activated) from the token body — always
-      // re-resolve the user from the database using the id.
-      const payload = AuthService.verifyJWT(auth) as User | null;
+      const session = readBrowserSession(auth);
       const orgHeader = req.cookies.showorg || req.headers.showorg;
 
-      if (!payload?.id || typeof payload.id !== 'string') {
+      if (!session) {
         throw new HttpForbiddenException();
       }
 
-      let user = (await this._userService.getUserById(payload.id)) as User | null;
+      let user = (await this._userService.getUserById(session.id)) as User | null;
 
-      if (!user) {
-        throw new HttpForbiddenException();
-      }
-
-      if (!user.activated) {
+      if (
+        !user?.activated ||
+        user.providerName !== Provider.IDENTITY_PROVIDER ||
+        user.identityProviderSubject !== session.subject
+      ) {
         throw new HttpForbiddenException();
       }
 
@@ -86,6 +83,7 @@ export class AuthMiddleware implements NestMiddleware {
           user = loadImpersonate.user;
           user.isSuperAdmin = true;
           delete user.password;
+          delete user.identityProviderSubject;
 
           // eslint-disable-next-line @typescript-eslint/ban-ts-comment
           // @ts-expect-error
@@ -115,6 +113,7 @@ export class AuthMiddleware implements NestMiddleware {
       }
 
       delete user.password;
+      delete user.identityProviderSubject;
       const organization = (
         await this._organizationService.getOrgsByUserId(user.id)
       ).filter((f) => !f.users[0].disabled);

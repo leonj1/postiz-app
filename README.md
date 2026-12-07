@@ -132,6 +132,14 @@
 
 To have the project up and running, please follow the [Quick Start Guide](https://docs.postiz.com/quickstart)
 
+### Sign in with identity-provider-rs
+
+Postiz uses identity-provider-rs for account sign-in. Register Postiz as a **confidential** client using the exact callback URL `<FRONTEND_URL>/auth/identity-provider/callback`. For an API audience with the default `per_app` policy, grant the client access with `access_type: "user_delegated"`, `authorized: true`, and `scopes: []`. Postiz requests the OIDC scopes `openid profile email` and accepts users with a verified email address. [Identity provider provisioning guide](https://identity-provider-rs-production.up.railway.app/docs/provisioning/)
+
+Set `POSTIZ_IDP_ISSUER`, `POSTIZ_IDP_CLIENT_ID`, `POSTIZ_IDP_CLIENT_SECRET`, and `POSTIZ_IDP_AUDIENCE` in the deployment environment. Set `BACKEND_INTERNAL_URL` to the backend origin so the frontend can forward the login and callback requests. Serve Postiz over HTTPS in production and use Redis 6.2 or newer to share one-time login state between backend instances.
+
+Apply the updated Prisma schema before starting the new version. From a checkout, run `pnpm run prisma-db-push` against the deployment database. Existing sessions expire at cutover. The first verified sign-in creates a Postiz account and workspace unless the provider identity is already bound to an account. Plan to migrate existing bindings or prepare workspace invitations before upgrading. Postiz matches identities by issuer and subject, so a shared email address does not transfer access.
+
 ## Sponsor Postiz
 
 We now offer a few options to sponsor Postiz:

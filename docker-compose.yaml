@@ -14,7 +14,6 @@ services:
       BACKEND_INTERNAL_URL: 'http://localhost:3000'
       TEMPORAL_ADDRESS: 'temporal:7233'
       IS_GENERAL: 'true'
-      DISABLE_REGISTRATION: 'false'
 
       # === Storage Settings
       STORAGE_PROVIDER: 'local'
@@ -38,12 +37,6 @@ services:
       LINKEDIN_CLIENT_SECRET: ''
       REDDIT_CLIENT_ID: ''
       REDDIT_CLIENT_SECRET: ''
-      GITHUB_CLIENT_ID: ''
-      GITHUB_CLIENT_SECRET: ''
-      APPLE_CLIENT_ID: ''
-      APPLE_TEAM_ID: ''
-      APPLE_KEY_ID: ''
-      APPLE_PRIVATE_KEY: ''
       BEEHIIVE_API_KEY: ''
       BEEHIIVE_PUBLICATION_ID: ''
       THREADS_APP_ID: ''
@@ -72,17 +65,11 @@ services:
       MASTODON_CLIENT_ID: ''
       MASTODON_CLIENT_SECRET: ''
 
-      # === OAuth & Authentik Settings
-      # NEXT_PUBLIC_POSTIZ_OAUTH_DISPLAY_NAME: 'Authentik'
-      # NEXT_PUBLIC_POSTIZ_OAUTH_LOGO_URL: 'https://raw.githubusercontent.com/walkxcode/dashboard-icons/master/png/authentik.png'
-      # POSTIZ_GENERIC_OAUTH: 'false'
-      # POSTIZ_OAUTH_URL: 'https://auth.example.com'
-      # POSTIZ_OAUTH_AUTH_URL: 'https://auth.example.com/application/o/authorize'
-      # POSTIZ_OAUTH_TOKEN_URL: 'https://auth.example.com/application/o/token'
-      # POSTIZ_OAUTH_USERINFO_URL: 'https://authentik.example.com/application/o/userinfo'
-      # POSTIZ_OAUTH_CLIENT_ID: ''
-      # POSTIZ_OAUTH_CLIENT_SECRET: ''
-      # POSTIZ_OAUTH_SCOPE: "openid profile email"  # Optional: uncomment to override default scope
+      # === identity-provider-rs settings
+      POSTIZ_IDP_ISSUER: ${POSTIZ_IDP_ISSUER:-https://identity-provider-rs-production.up.railway.app}
+      POSTIZ_IDP_CLIENT_ID: ${POSTIZ_IDP_CLIENT_ID:-}
+      POSTIZ_IDP_CLIENT_SECRET: ${POSTIZ_IDP_CLIENT_SECRET:-}
+      POSTIZ_IDP_AUDIENCE: ${POSTIZ_IDP_AUDIENCE:-}
 
       # === Sentry
 

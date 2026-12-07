@@ -1,4 +1,3 @@
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { HttpException, Injectable } from '@nestjs/common';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
@@ -17,21 +16,17 @@ export class OrganizationService {
     private _organizationRepository: OrganizationRepository,
     private _notificationsService: NotificationService
   ) {}
-  async createOrgAndUser(
-    body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
+  async createIdentityProviderUser(
+    identity: { identityProviderSubject: string; email: string; name: string },
     ip: string,
     userAgent: string
   ) {
-    return this._organizationRepository.createOrgAndUser(
-      body,
-      this._notificationsService.hasEmailProvider(),
+    const org = await this._organizationRepository.createIdentityProviderUser(
+      identity,
       ip,
       userAgent
     );
-  }
-
-  async getCount() {
-    return this._organizationRepository.getCount();
+    return org.users[0].user;
   }
 
   async createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -139,21 +134,11 @@ export class OrganizationService {
       );
     }
 
-    const users = await this._organizationRepository.getUsersByEmail(
-      body.email
-    );
-    if (!users.length) {
+    const user =
+      await this._organizationRepository.getIdentityProviderUserByEmail(body.email);
+    if (!user) {
       throw new HttpException('No Postiz account found for this email', 400);
     }
-
-    if (users.length > 1) {
-      throw new HttpException(
-        'Multiple accounts exist for this email (different login providers)',
-        400
-      );
-    }
-
-    const [user] = users;
 
     const userOrgs = await this._organizationRepository.getOrgsByUserId(
       user.id
