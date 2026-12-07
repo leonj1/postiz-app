@@ -34,6 +34,10 @@ const AuthenticationComponent = () => {
       showEmail: false,
       showId: true,
     },
+    IDENTITY_PROVIDER: {
+      label: 'identity-provider-rs',
+      showEmail: true,
+    },
   };
 
   const method = user?.providerName && methods[user.providerName];

@@ -1,8 +1,7 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
+import { Provider, Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
@@ -69,10 +68,6 @@ export class OrganizationRepository {
         },
       },
     });
-  }
-
-  getCount() {
-    return this._organization.model.organization.count();
   }
 
   getSuperAdminUser(orgId: string) {
@@ -396,11 +391,18 @@ export class OrganizationRepository {
     };
   }
 
-  getUsersByEmail(email: string) {
-    return this._user.model.user.findMany({
+  getIdentityProviderUserByEmail(email: string) {
+    return this._user.model.user.findUnique({
       where: {
-        email,
+        email_providerName: {
+          email: email.toLowerCase(),
+          providerName: Provider.IDENTITY_PROVIDER,
+        },
+        activated: true,
+        deletedAt: null,
+        NOT: { identityProviderSubject: null },
       },
+      select: { id: true },
     });
   }
 
@@ -470,15 +472,14 @@ export class OrganizationRepository {
     return create;
   }
 
-  async createOrgAndUser(
-    body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
-    hasEmail: boolean,
+  async createIdentityProviderUser(
+    identity: { identityProviderSubject: string; email: string; name: string },
     ip: string,
     userAgent: string
   ) {
     return this._organization.model.organization.create({
       data: {
-        name: body.company,
+        name: (identity.name || identity.email).slice(0, 128),
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
         allowTrial: true,
         isTrailing: true,
@@ -487,13 +488,10 @@ export class OrganizationRepository {
             role: Role.SUPERADMIN,
             user: {
               create: {
-                activated: body.provider !== 'LOCAL' || !hasEmail,
-                email: body.email,
-                password: body.password
-                  ? AuthService.hashPassword(body.password)
-                  : '',
-                providerName: body.provider,
-                providerId: body.providerId || '',
+                email: identity.email,
+                name: identity.name || null,
+                providerName: Provider.IDENTITY_PROVIDER,
+                identityProviderSubject: identity.identityProviderSubject,
                 timezone: 0,
                 ip,
                 agent: userAgent,
@@ -503,10 +501,17 @@ export class OrganizationRepository {
         },
       },
       select: {
-        id: true,
         users: {
           select: {
-            user: true,
+            user: {
+              select: {
+                id: true,
+                activated: true,
+                email: true,
+                name: true,
+                lastName: true,
+              },
+            },
           },
         },
       },

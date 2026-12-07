@@ -35,6 +35,7 @@ export class UsersRepository {
       password: current.password,
       providerName: current.providerName,
       providerId: current.providerId,
+      identityProviderSubject: current.identityProviderSubject,
       account: current.account,
       connectedAccount: current.connectedAccount,
       activated: current.activated,
@@ -44,17 +45,20 @@ export class UsersRepository {
       password: target.password,
       providerName: target.providerName,
       providerId: target.providerId,
+      identityProviderSubject: target.identityProviderSubject,
       account: target.account,
       connectedAccount: target.connectedAccount,
       activated: target.activated,
     };
 
-    // (email, providerName) is unique and checked per-statement, so park the
-    // current user on a throwaway email first, then fill each freed slot
+    // Free both unique credentials before swapping them.
     await this._transaction.model.$transaction([
       this._user.model.user.update({
         where: { id: current.id },
-        data: { email: `switch-${makeId(10)}-${current.email}` },
+        data: {
+          email: `switch-${makeId(10)}-${current.email}`,
+          identityProviderSubject: null,
+        },
       }),
       this._user.model.user.update({
         where: { id: target.id },
@@ -112,27 +116,6 @@ export class UsersRepository {
     });
   }
 
-  getUserByEmail(email: string) {
-    return this._user.model.user.findFirst({
-      where: {
-        email: {
-          equals: email,
-          mode: 'insensitive',
-        },
-        providerName: Provider.LOCAL,
-        deletedAt: null,
-      },
-      include: {
-        picture: {
-          select: {
-            id: true,
-            path: true,
-          },
-        },
-      },
-    });
-  }
-
   getUserWithActiveSubscriptionByEmail(email: string, excludeUserId: string) {
     return this._user.model.user.findFirst({
       where: {
@@ -152,24 +135,14 @@ export class UsersRepository {
     });
   }
 
-  activateUser(id: string) {
-    return this._user.model.user.update({
+  getIdentityProviderUser(identityProviderSubject: string) {
+    return this._user.model.user.findUnique({
       where: {
-        id,
-      },
-      data: {
-        activated: true,
-      },
-    });
-  }
-
-  getUserByProvider(providerId: string, provider: Provider) {
-    return this._user.model.user.findFirst({
-      where: {
-        providerId,
-        providerName: provider,
+        identityProviderSubject,
+        providerName: Provider.IDENTITY_PROVIDER,
         deletedAt: null,
       },
+      select: { id: true, activated: true },
     });
   }
 
@@ -200,24 +173,13 @@ export class UsersRepository {
         name: user.name ? hash(user.name) : null,
         lastName: user.lastName ? hash(user.lastName) : null,
         providerId: user.providerId ? hash(user.providerId) : null,
+        identityProviderSubject: null,
         bio: null,
         ip: null,
         agent: null,
         account: null,
         pictureId: null,
         deletedAt: new Date(),
-      },
-    });
-  }
-
-  updatePassword(id: string, password: string) {
-    return this._user.model.user.update({
-      where: {
-        id,
-        providerName: Provider.LOCAL,
-      },
-      data: {
-        password: AuthService.hashPassword(password),
       },
     });
   }

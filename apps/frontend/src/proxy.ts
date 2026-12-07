@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
+import { readBrowserSession } from '@gitroom/helpers/auth/browser.session';
+import { getBrowserCookieDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
@@ -10,13 +11,28 @@ import {
 } from '@gitroom/react/translation/i18n.config';
 acceptLanguage.languages(languages);
 
-// This function can be marked `async` if using `await` inside
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
-  const authCookie =
-    request.cookies.get('auth') ||
+  if (
+    nextUrl.pathname === '/auth/identity-provider/login' ||
+    nextUrl.pathname === '/auth/identity-provider/callback'
+  ) {
+    const backend = process.env.BACKEND_INTERNAL_URL;
+    if (!backend) {
+      return new NextResponse('Postiz authentication is unavailable', {
+        status: 503,
+      });
+    }
+    return NextResponse.rewrite(
+      new URL(nextUrl.pathname + nextUrl.search, backend)
+    );
+  }
+
+  const session = readBrowserSession(
     request.headers.get('auth') ||
-    nextUrl.searchParams.get('loggedAuth');
+      request.cookies.get('auth')?.value ||
+      nextUrl.searchParams.get('loggedAuth')
+  );
   const lng = request.cookies.has(cookieName)
     ? acceptLanguage.get(request.cookies.get(cookieName).value)
     : acceptLanguage.get(
@@ -39,7 +55,7 @@ export async function proxy(request: NextRequest) {
     topResponse.headers.set(cookieName, lng);
   }
 
-  if (nextUrl.pathname.startsWith('/modal/') && !authCookie) {
+  if (nextUrl.pathname.startsWith('/modal/') && !session) {
     return NextResponse.redirect(new URL(`/auth/login-required`, nextUrl.href));
   }
 
@@ -55,10 +71,7 @@ export async function proxy(request: NextRequest) {
     return topResponse;
   }
 
-  if (
-    nextUrl.pathname.startsWith('/integrations/social/') &&
-    nextUrl.href.indexOf('state=login') === -1
-  ) {
+  if (nextUrl.pathname.startsWith('/integrations/social/')) {
     return topResponse;
   }
 
@@ -67,74 +80,54 @@ export async function proxy(request: NextRequest) {
     return topResponse;
   }
 
-  // If the URL is logout, delete the cookie and redirect to login
-  if (nextUrl.href.indexOf('/auth/logout') > -1) {
+  if (nextUrl.pathname === '/auth/logout') {
     const response = NextResponse.redirect(
       new URL('/auth/login', nextUrl.href)
     );
-    response.cookies.set('auth', '', {
-      path: '/',
-      ...(!process.env.NOT_SECURED
-        ? {
-            secure: true,
-            httpOnly: true,
-            sameSite: false,
-          }
-        : {}),
-      maxAge: -1,
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-    });
+    for (const name of ['auth', 'showorg', 'impersonate']) {
+      response.cookies.set(name, '', {
+        path: '/',
+        maxAge: 0,
+        domain: getBrowserCookieDomain(),
+      });
+    }
     return response;
   }
 
-  if (
-    nextUrl.pathname.startsWith('/auth/register') &&
-    process.env.DISABLE_REGISTRATION === 'true'
-  ) {
-    return NextResponse.redirect(new URL('/auth/login', nextUrl.href));
-  }
-
+  const authPage =
+    nextUrl.pathname === '/auth' || nextUrl.pathname.startsWith('/auth/');
   const org = nextUrl.searchParams.get('org');
-  const url = new URL(nextUrl).search;
-  if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
-    const providers = ['google', 'settings'];
-    const findIndex = providers.find((p) => nextUrl.href.indexOf(p) > -1);
-    const additional = !findIndex
-      ? ''
-      : (url.indexOf('?') > -1 ? '&' : '?') +
-        `provider=${(findIndex === 'settings'
-          ? process.env.POSTIZ_GENERIC_OAUTH
-            ? 'generic'
-            : 'github'
-          : findIndex
-        ).toUpperCase()}`;
-    return NextResponse.redirect(
-      new URL(`/auth${url}${additional}`, nextUrl.href)
-    );
-  }
-
-  // If the url is /auth and the cookie exists, redirect to /
-  if (nextUrl.pathname.startsWith('/auth') && authCookie) {
-    return NextResponse.redirect(new URL(`/${url}`, nextUrl.href));
-  }
-  if (nextUrl.pathname.startsWith('/auth') && !authCookie) {
-    if (org) {
-      const redirect = NextResponse.redirect(new URL(`/`, nextUrl.href));
-      redirect.cookies.set('org', org, {
-        ...(!process.env.NOT_SECURED
-          ? {
-              path: '/',
-              secure: true,
-              httpOnly: true,
-              sameSite: false,
-              domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-            }
-          : {}),
-        expires: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-      });
-      return redirect;
+  if (!session) {
+    if (
+      authPage &&
+      !org &&
+      ['/auth', '/auth/login', '/auth/login-required'].includes(
+        nextUrl.pathname
+      )
+    ) {
+      return topResponse;
     }
-    return topResponse;
+    const login = new URL('/auth/login', nextUrl.href);
+    login.search = nextUrl.search;
+    login.searchParams.delete('org');
+    login.searchParams.delete('loggedAuth');
+    if (!authPage && !login.searchParams.has('returnUrl')) {
+      login.searchParams.set('returnUrl', nextUrl.pathname + login.search);
+    }
+    const response = NextResponse.redirect(login);
+    if (org) {
+      response.cookies.set('org', org, {
+        path: '/',
+        httpOnly: true,
+        secure: nextUrl.protocol === 'https:',
+        sameSite: 'lax',
+        maxAge: 2 * 24 * 60 * 60,
+      });
+    }
+    return response;
+  }
+  if (authPage) {
+    return NextResponse.redirect(new URL('/' + nextUrl.search, nextUrl.href));
   }
   try {
     if (org) {
@@ -160,7 +153,7 @@ export async function proxy(request: NextRequest) {
                 secure: true,
                 httpOnly: true,
                 sameSite: false,
-                domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+                domain: getBrowserCookieDomain(),
               }
             : {}),
           expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
@@ -171,7 +164,8 @@ export async function proxy(request: NextRequest) {
     if (nextUrl.pathname === '/') {
       return NextResponse.redirect(
         new URL(
-          !!process.env.IS_GENERAL ? '/launches' : `/analytics`,
+          (process.env.IS_GENERAL ? '/launches' : '/analytics') +
+            nextUrl.search,
           nextUrl.href
         )
       );

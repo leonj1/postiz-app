@@ -4,7 +4,6 @@ import { ReactNode, useCallback } from 'react';
 import { FetchWrapperComponent } from '@gitroom/helpers/utils/custom.fetch';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useDecisionModal } from '@gitroom/frontend/components/layout/new-modal';
-import { useReturnUrl } from '@gitroom/frontend/app/(app)/auth/return.url.component';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 export default function LayoutContext(params: { children: ReactNode }) {
   if (params?.children) {
@@ -23,7 +22,6 @@ export function setCookie(cname: string, cvalue: string, exdays: number) {
   document.cookie = cname + '=' + cvalue + ';' + expires + ';path=/';
 }
 function LayoutContextInner(params: { children: ReactNode }) {
-  const returnUrl = useReturnUrl();
   const { backendUrl, isGeneral, isSecured } = useVariables();
   const decision = useDecisionModal();
   const afterRequest = useCallback(
@@ -59,16 +57,6 @@ function LayoutContextInner(params: { children: ReactNode }) {
         setCookie('impersonate', '', -10);
         window.location.href = '/';
         return true;
-      }
-      const reloadOrOnboarding =
-        response?.headers?.get('reload') ||
-        response?.headers?.get('onboarding');
-      if (reloadOrOnboarding) {
-        const getAndClear = returnUrl.getAndClear();
-        if (getAndClear) {
-          window.location.href = getAndClear;
-          return true;
-        }
       }
       if (response?.headers?.get('onboarding')) {
         window.location.href = isGeneral

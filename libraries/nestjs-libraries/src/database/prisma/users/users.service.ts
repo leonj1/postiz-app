@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
-import { Provider, Role } from '@prisma/client';
+import { Role } from '@prisma/client';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
@@ -19,10 +19,6 @@ export class UsersService {
 
   private readonly _logger = new Logger(UsersService.name);
 
-  getUserByEmail(email: string) {
-    return this._usersRepository.getUserByEmail(email);
-  }
-
   getUserById(id: string) {
     return this._usersRepository.getUserById(id);
   }
@@ -38,8 +34,8 @@ export class UsersService {
     return this._organizationRepository.getImpersonateUser(name);
   }
 
-  getUserByProvider(providerId: string, provider: Provider) {
-    return this._usersRepository.getUserByProvider(providerId, provider);
+  getIdentityProviderUser(identityProviderSubject: string) {
+    return this._usersRepository.getIdentityProviderUser(identityProviderSubject);
   }
 
   async switchUser(
@@ -150,14 +146,6 @@ export class UsersService {
     );
 
     return { deletedOrgs };
-  }
-
-  activateUser(id: string) {
-    return this._usersRepository.activateUser(id);
-  }
-
-  updatePassword(id: string, password: string) {
-    return this._usersRepository.updatePassword(id, password);
   }
 
   getPersonal(userId: string) {

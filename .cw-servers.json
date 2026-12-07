@@ -1,0 +1,9 @@
+{
+  "servers": [
+    {
+      "port": 5000,
+      "name": "Postiz",
+      "path": "/auth/login"
+    }
+  ]
+}

@@ -16,10 +16,10 @@ import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.reque
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 import { Response, Request } from 'express';
 import { AuthService } from '@gitroom/backend/services/auth/auth.service';
-import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
+import { readBrowserSession } from '@gitroom/helpers/auth/browser.session';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
+import { getBrowserCookieDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { ApiTags } from '@nestjs/swagger';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
@@ -152,7 +152,7 @@ export class UsersController {
     }
 
     response.cookie('impersonate', id, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      domain: getBrowserCookieDomain(),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -204,13 +204,7 @@ export class UsersController {
   }
 
   private getRequestUserId(req: Request): string | null {
-    try {
-      const auth = (req.headers.auth as string) || req.cookies?.auth;
-      const payload = AuthChecker.verifyJWT(auth) as { id?: string } | null;
-      return payload?.id || null;
-    } catch {
-      return null;
-    }
+    return readBrowserSession(req.headers.auth || req.cookies?.auth)?.id ?? null;
   }
 
   @Post('/personal')
@@ -306,7 +300,7 @@ export class UsersController {
     @Res({ passthrough: true }) response: Response
   ) {
     response.cookie('showorg', id, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      domain: getBrowserCookieDomain(),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -370,7 +364,7 @@ export class UsersController {
   logout(@Res({ passthrough: true }) response: Response) {
     response.header('logout', 'true');
     response.cookie('auth', '', {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      domain: getBrowserCookieDomain(),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -383,7 +377,7 @@ export class UsersController {
     });
 
     response.cookie('showorg', '', {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      domain: getBrowserCookieDomain(),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -396,7 +390,7 @@ export class UsersController {
     });
 
     response.cookie('impersonate', '', {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      domain: getBrowserCookieDomain(),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,

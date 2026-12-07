@@ -93,6 +93,7 @@ model User {
   audience              Int                  @default(0)
   pictureId             String?
   providerId            String?
+  identityProviderSubject String?            @unique
   timezone              Int
   timezoneName          String?
   createdAt             DateTime             @default(now())
@@ -1887,6 +1888,7 @@ enum Provider {
   FARCASTER
   WALLET
   GENERIC
+  IDENTITY_PROVIDER
 }
 
 enum Role {
